@@ -39,17 +39,43 @@ package instead.
 
 ## XISOSharp integration
 
-XISOSharp consumes StfsSharp and keeps its historical public types as facades:
+XISOSharp consumes `StfsSharp` 1.0.0 directly as its NuGet dependency and uses
+the `StfsSharp` / `StfsSharp.Models` types directly. The historical 1.x
+compatibility facades (`XISOSharp.GodHeader`, `XISOSharp.StfsHeader`,
+`XISOSharp.StfsPackage`, `XISOSharp.BlockDevice.GodBlockDevice`,
+`XISOSharp.Models.God*`/`Stfs*`) were removed in XISOSharp 1.9.0; there are no
+facade types or facades scheduled for later removal.
 
-- `XISOSharp.GodHeader`
-- `XISOSharp.BlockDevice.GodBlockDevice`
-- `XISOSharp.StfsHeader`
-- `XISOSharp.StfsPackage`
-- `XISOSharp.Models.*`
+Integration points:
 
-The facades map StfsSharp models to the existing XISOSharp records, so
-`title-info`, `list`, `extract`, `checksum` and `-V` output stays compatible.
-The facades are scheduled for removal in XISOSharp 2.0.0.
+- `StfsFile.IsContainer`, `GodHeader.TryReadVolume`/`ReadTitle`,
+  `StfsFile.OpenGodVolume`/`OpenPackage`, `GodVolume` and `StfsPackage` are used
+  throughout the library, CLI and GUI.
+- `XISOSharp.BlockDevice.GodVolumeBlockDevice` is a public read-only
+  `IBlockDevice` adapter over an open `GodVolume` (constructed from a path or
+  `GodVolume`, or through `GodVolumeBlockDevice.FromVolume` and
+  `XisoImageSource.OpenGodBlockDevice`/`XisoImageSource.OpenBlockDevice`).
+  `GodVolume.OpenStream()` remains the seekable `Stream` path.
+- `XisoImageSource.OpenRead`/`OpenBlockDevice` expose GOD/SVOD headers and their
+  `.data` folders as logical sector streams/devices. `XisoImage`,
+  `StfsImage` and `XisoImageFactory` expose the unified `IXisoImage` contract;
+  `StfsImage` adapts single-file XBLA/XBLIG packages through `StfsPackage`.
+- `title-info`, `stfs-info`, `god-info`, `decompress`, `convert`, checksum and
+  `-V`/`Validate` output use `StfsSharp` models directly. `XisoChecksum`
+  computes the same sorted-path SHA3-256 tree hash for STFS packages and
+  sector/ZAR images.
+
+The StfsSharp contract is an independent MIT-licensed, clean-room, read-only
+implementation. Its non-goals are also XISOSharp's:
+
+- no STFS/CON/LIVE/PIRS writing, package rebuild or re-signing;
+- saves, profiles and DLC packages are out of scope (XBLA/XBLIG/Community Games
+  content types only);
+- `Validate` verifies the SHA-1 hash tree, not the RSA signature chain;
+- GOD/SVOD exposes the logical disc image; it does not parse FATX inside it;
+- truncated marketplace GOD stubs that declare more data than stored
+  `DataNNNN` fragments throw `InvalidDataException` with the missing fragment
+  and sector instead of being zero-filled.
 
 ## Known limitations
 
